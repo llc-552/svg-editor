@@ -1,3 +1,48 @@
+# Phase 2 第一部分 · VS Code 扩展
+
+[安装、F5 启动与测试步骤](../vscode-svg/README.md) · [示例 SVG](../vscode-svg/examples/example.svg) · [扩展源码](../vscode-svg/src/extension.ts)
+
+## A.1 文件标记
+
+用 VS Code 打开 `vscode-svg/examples` 文件夹。只有 example.svg 右侧显示 `[]`，同名后缀的目录 folder.svg 和 notes.txt 都没有标记。扩展只查询文件类型，不写入文件或修改名称。
+
+![资源管理器中的 SVG 标记和对照项](images/vscode-svg-badge.jpg)
+
+## A.2 原生大纲
+
+在 Windows 上用 VS Code 1.150.0 的隔离配置观察，未加载提供器时，示例的文本语言为 XML，原生文档符号查询返回 undefined。加载后，展开大纲中的 svg → g#flow，点击 rect#start，光标到达第 3 行第 6 列。展开 g#caption 可见未指定 id 的 circle 和 text。
+
+![点击 rect#start 后源码定位到第 3 行](images/vscode-svg-outline.jpg)
+
+将 start 改成 next，等大纲更新为 rect#next。暂时删掉最后的闭合标签，大纲应清空。撤销删除后，树应重新出现。以上操作无需保存。
+
+## A.3 注册、调用与设计取舍
+
+VS Code 根据扩展清单在启动完成或打开 XML、SVG 语言文档时调用 activate。扩展把两项注册返回的 Disposable 交给 context.subscriptions，停用时由宿主释放。宿主管理文件列表、编辑缓冲区、视图刷新与点击跳转。扩展按请求提供展示数据。
+
+- **文件标记**。window.registerFileDecorationProvider 注册 SvgDecorationProvider。资源管理器请求 URI 的装饰时，provideFileDecoration 先匹配后缀，再通过 workspace.fs.stat 检查 FileType.File 位。目录、已取消的请求和查询失败均返回空。VS Code 决定标记如何与其他扩展的装饰共同显示。
+- **文档符号**。languages.registerDocumentSymbolProvider 按路径匹配 SVG，兼容 XML 语言模式。宿主在打开和编辑后请求符号。SvgSymbolProvider 把 document.getText() 传给 [SvgOutline](../vscode-svg/src/outline.ts)。解析器在开始标签时入栈，在结束标签时出栈，按源码顺序构建树。provider 用 positionAt 把 UTF-16 偏移转换为文档位置，range 覆盖整个元素，selectionRange 指向开始标签名。XML 解析失败返回空数组，下次请求独立解析。
+- **Decorator**。经典装饰器与被包装对象实现同一接口，持有该对象并转发调用，可逐层叠加行为。这里也能给现有文件展示追加信息，但 provider 实现的是 FileDecorationProvider，既不持有也不包装 Explorer 节点。宿主收集多个提供器的结果并组合，扩展之间没有包装链。
+- **Adapter**。Explorer 需要的是从 URI 到 FileDecoration 的接口，workspace.fs 提供的却是文件元数据。SvgDecorationProvider 将 stat 结果转换成标记，承担对象适配器的转换职责，同时实现后缀筛选策略。更直接的对象适配器是 SvgSymbolProvider，它持有 SvgOutline，将独立的 ElementNode 树转换成宿主要求的 DocumentSymbol 树。解析器无需导入 vscode。
+
+### Phase 1 复用评估
+
+[XmlSvgCodec.decode](../src/infrastructure/svg/XmlSvgCodec.ts) 会为无 id 的节点补名，并检查画布尺寸、属性及图形种类。直接使用它会让大纲出现源码中不存在的名称，也会排除 path 等元素。底层 XML 解析思路可以沿用，扩展选择 saxes 获取起止偏移。SvgDocument、Shape 和 Group 表达可编辑的领域对象，不保存源码范围。这里沿用有序子树和深度优先遍历思路。[ShapeVisitor](../src/domain/traversal/ShapeVisitor.ts) 只为六种图形提供方法，不能直接表示任意 XML 标签。扩展独立构建，不参与 CLI 指标计算。
+
+### 验证与 AI 建议复核
+
+[单元测试](../vscode-svg/tests/unit.test.cjs) 三组通过，覆盖嵌套、匿名元素、CRLF、表情字符、多行属性、注释、CDATA 和错误恢复。[宿主测试](../vscode-svg/tests/host.cjs) 使用真实工作区文件系统和原生符号查询，先在未保存缓冲区写入未闭合的 `<svg><g>`，验证没有符号，再替换成带 path#after 的完整文本，验证新符号出现并还原示例。实测日志摘录如下。
+
+```text
+SVG TEST badges passed
+SVG TEST hierarchy and selection passed
+SVG TEST incomplete XML and unsaved edits passed
+```
+
+最初只检查 selectionRange，自动测试通过，但实际点击时 VS Code 可能按默认关联重新切到图片预览。给示例工作区单独添加 [文本编辑器关联](../vscode-svg/examples/.vscode/settings.json) 后，再次点击并核对状态栏行列，结果见 A.2。扩展不修改用户全局设置。
+
+---
+
 # SVG 编辑器 Phase 1：架构与开发记录
 
 ## 运行环境与入口

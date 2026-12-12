@@ -1,0 +1,24 @@
+{
+  "name": "svg-explorer-outline",
+  "displayName": "SVG Explorer & Outline",
+  "description": "Mark SVG files in Explorer and navigate SVG elements in Outline.",
+  "publisher": "svg-lab",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "vscode": "^1.85.0" },
+  "activationEvents": ["onStartupFinished", "onLanguage:xml", "onLanguage:svg"],
+  "main": "./dist/extension.js",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test tests/unit.test.cjs",
+    "vscode:prepublish": "npm run build",
+    "package": "vsce package --allow-missing-repository --skip-license"
+  },
+  "dependencies": { "saxes": "6.0.0" },
+  "devDependencies": {
+    "@types/node": "22",
+    "@types/vscode": "1.85.0",
+    "typescript": "5.9.3",
+    "@vscode/vsce": "^3.6.0"
+  }
+}
