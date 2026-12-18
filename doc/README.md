@@ -1,5 +1,7 @@
 # Phase 2 第一部分 · VS Code 扩展
 
+[设计模式与扩展方法详解](./vscode-design.md) · 从文件标记、源码定位到新增悬停提示
+
 [安装、F5 启动与测试步骤](../vscode-svg/README.md) · [示例 SVG](../vscode-svg/examples/example.svg) · [扩展源码](../vscode-svg/src/extension.ts)
 
 ## A.1 文件标记
